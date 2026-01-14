@@ -2,6 +2,7 @@
 
 const express = require("express");
 const helper = require("./helper");
+const authStore = require("./authStore");
 const invoke = require("./invoke");
 const query = require("./query");
 const cors = require("cors");
@@ -12,6 +13,10 @@ const app = express();
 require("dotenv").config();
 app.use(express.json());
 app.use(cors());
+app.use((req, res, next) => {
+  console.log(`${new Date().toISOString()} ${req.method} ${req.url}`);
+  next();
+});
 
 const pinataApiKey = process.env.PINATA_API_KEY;
 const pinataSecretApiKey = process.env.PINATA_API_SECRET;
@@ -112,8 +117,31 @@ function simplifyForAI(fhirData) {
   return context;
 }
 
-app.listen(5000, function () {
-  console.log("Node SDK server is running on 5000 port :) ");
+const http = require("http");
+const server = http.createServer(app);
+
+server.listen(5005, "0.0.0.0", function () {
+  console.log("Node SDK server is running on 5005 port :) ");
+  console.log("Address:", server.address());
+  console.log("Listening:", server.listening);
+  setInterval(() => {}, 10000); // Keep alive hack
+});
+
+server.on("error", (e) => console.error("Server Error:", e));
+server.on("close", () => console.log("Server Closed"));
+
+process.on("exit", (code) => {
+  console.log(`Process exiting with code: ${code}`);
+});
+process.on("SIGINT", () => {
+  console.log("Received SIGINT");
+  process.exit();
+});
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught Exception:", err);
+});
+process.on("unhandledRejection", (reason, promise) => {
+  console.error("Unhandled Rejection at:", promise, "reason:", reason);
 });
 
 app.get("/status", async function (req, res, next) {
@@ -123,18 +151,23 @@ app.get("/status", async function (req, res, next) {
 app.post("/registerPatient", async function (req, res, next) {
   try {
     let role;
-    let { adminId, doctorId, userId, name, dob, city } = req.body;
+    let { adminId, doctorId, userId, password, name, dob, city } = req.body;
 
     // check request body
     console.log("Received request:", req.body);
-    if (req.body.userId && req.body.adminId) {
-      userId = req.body.userId;
-
-      adminId = req.body.adminId;
-    } else {
-      console.log("Missing input data. Please enter all the user details.");
-      throw new Error("Missing input data. Please enter all the user details.");
+    if (!req.body.userId || !req.body.adminId || !req.body.password) {
+      console.log(
+        "Missing input data. Please enter userId, adminId, and password."
+      );
+      throw new Error(
+        "Missing input data. Please enter userId, adminId, and password."
+      );
     }
+
+    userId = req.body.userId;
+    adminId = req.body.adminId;
+    password = req.body.password;
+    doctorId = adminId; // Use hospital admin as the registering doctor
 
     role = "patient";
 
@@ -145,6 +178,14 @@ app.post("/registerPatient", async function (req, res, next) {
       city,
     });
     console.log("Result from user registration function:", result);
+
+    // Save password credentials after successful blockchain registration
+    if (
+      result.statusCode === 200 &&
+      !result.message.includes("already been enrolled")
+    ) {
+      await authStore.saveUserCredentials(userId, password);
+    }
 
     // check register function response and set API response accordingly
     res.status(200).send(result);
@@ -159,14 +200,25 @@ app.post("/registerPatient", async function (req, res, next) {
 
 app.post("/loginPatient", async function (req, res, next) {
   try {
-    let userId;
+    let { userId, password } = req.body;
 
     // check request body
-    if (req.body.userId) {
-      userId = req.body.userId;
-    } else {
-      console.log("Missing input data. Please enter all the user details.");
-      throw new Error("Missing input data. Please enter all the user details.");
+    if (!req.body.userId || !req.body.password) {
+      console.log("Missing input data. Please enter userId and password.");
+      throw new Error("Missing input data. Please enter userId and password.");
+    }
+
+    userId = req.body.userId;
+    password = req.body.password;
+
+    // Verify password first
+    const isPasswordValid = await authStore.verifyPassword(userId, password);
+    if (!isPasswordValid) {
+      console.log(`Invalid password for user: ${userId}`);
+      return res.status(401).send({
+        statusCode: 401,
+        message: "Invalid userId or password.",
+      });
     }
 
     const result = await helper.login(userId);
@@ -316,6 +368,8 @@ app.post("/analyze", async (req, res) => {
       }
     }
 
+    console.log("Aggregated Context:", aggregatedContext);
+
     // [Step 6] AI
     const prompt = `
         You are a medical administrative assistant acting as an interface between a doctor and patient records.
@@ -350,7 +404,7 @@ app.post("/analyze", async (req, res) => {
         ANSWER:
         `;
 
-    const aiResponse = await axios.post("http://127.0.0.1:11434/api/generate", {
+    const aiResponse = await axios.post("http://localhost:11434/api/generate", {
       model: "koesn/llama3-openbiollm-8b:q5_K_M",
       prompt: prompt,
       stream: false,
@@ -370,14 +424,88 @@ app.post("/getAllRecordsByPatientId", async function (req, res, next) {
   try {
     // getAllRecordsByPatientId(ctx, patientId)
     const { userId, patientId } = req.body;
-    const result = await query.getQuery(
+    const records = await query.getQuery(
       "getAllRecordsByPatientId",
       { patientId },
       userId
     );
 
-    console.log("Response from chaincode", result);
-    res.status(200).send({ success: true, data: result });
+    console.log("Response from chaincode", records);
+
+    if (!records || records.length === 0) {
+      return res.status(200).send({ success: true, data: [] });
+    }
+
+    // Decrypt data (Sequentially to avoid Pinata 429)
+    const decryptedRecords = [];
+
+    for (const record of records) {
+      try {
+        // [Step 1] Fetch from Pinata Gateway
+        const gatewayUrl = `https://gateway.pinata.cloud/ipfs/${record.ipfsCid}`;
+        console.log(`> Fetching: ${gatewayUrl}`);
+
+        // Small delay to be gentle on the rate limit
+        await new Promise((r) => setTimeout(r, 200));
+
+        const response = await axios.get(gatewayUrl);
+        const encryptedPayload = response.data.content;
+
+        // [Step 2] Decrypt
+        let fhirJson;
+        if (typeof encryptedPayload === "object" && encryptedPayload.data) {
+          const ivBuffer = Buffer.from(encryptedPayload.iv, "hex");
+          fhirJson = decryptData(encryptedPayload.data, ivBuffer);
+        } else {
+          fhirJson = decryptData(encryptedPayload);
+        }
+
+        // [Step 3] Verify Integrity
+        const currentHash = crypto
+          .createHash("sha256")
+          .update(JSON.stringify(fhirJson))
+          .digest("hex");
+
+        const isValid = currentHash === record.dataHash;
+        if (!isValid) {
+          console.warn(`Tampering detected for record ${record.recordId}.`);
+        }
+
+        // Return record with decrypted FHIR data
+        decryptedRecords.push({
+          recordId: record.recordId,
+          patientId: record.patientId,
+          doctorId: record.doctorId,
+          timestamp: record.timestamp,
+          ipfsCid: record.ipfsCid,
+          dataHash: record.dataHash,
+          integrityValid: isValid,
+          fhirData: fhirJson,
+        });
+      } catch (err) {
+        console.error(
+          `Error processing record ${record.recordId}: ${err.message}`
+        );
+        // Still include the record but without decrypted data
+        decryptedRecords.push({
+          recordId: record.recordId,
+          patientId: record.patientId,
+          doctorId: record.doctorId,
+          timestamp: record.timestamp,
+          ipfsCid: record.ipfsCid,
+          dataHash: record.dataHash,
+          integrityValid: false,
+          fhirData: null,
+          error: err.message,
+        });
+      }
+    }
+
+    decryptedRecords.sort(
+      (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
+    );
+
+    res.status(200).send({ success: true, data: decryptedRecords });
   } catch (error) {
     next(error);
   }
@@ -387,14 +515,67 @@ app.post("/getRecordById", async function (req, res, next) {
   try {
     // getRecordById(ctx, patientId, recordId)
     const { userId, patientId, recordId } = req.body;
-    const result = await query.getQuery(
+    const record = await query.getQuery(
       "getRecordById",
       { patientId, recordId },
       userId
     );
 
-    console.log("Response from chaincode", result);
-    res.status(200).send({ success: true, data: result });
+    console.log("Response from chaincode", record);
+
+    if (!record || !record.ipfsCid) {
+      return res.status(200).send({ success: true, data: record });
+    }
+
+    try {
+      // [Step 1] Fetch from Pinata Gateway
+      const gatewayUrl = `https://gateway.pinata.cloud/ipfs/${record.ipfsCid}`;
+      console.log(`> Fetching: ${gatewayUrl}`);
+
+      const response = await axios.get(gatewayUrl);
+      const encryptedPayload = response.data.content;
+
+      // [Step 2] Decrypt
+      let fhirJson;
+      if (typeof encryptedPayload === "object" && encryptedPayload.data) {
+        const ivBuffer = Buffer.from(encryptedPayload.iv, "hex");
+        fhirJson = decryptData(encryptedPayload.data, ivBuffer);
+      } else {
+        fhirJson = decryptData(encryptedPayload);
+      }
+
+      // [Step 3] Verify Integrity
+      const currentHash = crypto
+        .createHash("sha256")
+        .update(JSON.stringify(fhirJson))
+        .digest("hex");
+
+      const isValid = currentHash === record.dataHash;
+      if (!isValid) {
+        console.warn(`Tampering detected for record ${record.recordId}.`);
+      }
+
+      const decryptedRecord = {
+        ...record,
+        integrityValid: isValid,
+        fhirData: fhirJson,
+      };
+
+      res.status(200).send({ success: true, data: decryptedRecord });
+    } catch (err) {
+      console.error(
+        `Error processing record ${record.recordId}: ${err.message}`
+      );
+      res.status(200).send({
+        success: true,
+        data: {
+          ...record,
+          integrityValid: false,
+          fhirData: null,
+          error: err.message,
+        },
+      });
+    }
   } catch (error) {
     next(error);
   }
@@ -433,5 +614,11 @@ app.post("/fetchLedger", async function (req, res, next) {
 });
 
 app.use((err, req, res, next) => {
-  res.status(400).send(err.message);
+  console.error("Global Error Handler:", err);
+  // Ensure we send JSON so the frontend doesn't crash on parsing
+  res.status(err.status || 400).json({
+    success: false,
+    message: err.message || "Internal Server Error",
+    error: err.message,
+  });
 });

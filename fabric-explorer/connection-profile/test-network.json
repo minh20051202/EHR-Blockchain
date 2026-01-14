@@ -29,7 +29,7 @@
     "Org1MSP": {
       "mspid": "Org1MSP",
       "adminPrivateKey": {
-        "path": "/tmp/crypto/peerOrganizations/org1.example.com/users/User1@org1.example.com/msp/keystore/2bd3020a2ff46e0cedb1da968e507c4adf074e5039b9c4386d70fbfe53a94c40_sk"
+        "path": "/tmp/crypto/peerOrganizations/org1.example.com/users/User1@org1.example.com/msp/keystore/f9c0215fd7870d61561ccc5586ecc9cf1690e83093e6e17e82dd7df442a69628_sk"
       },
       "peers": ["peer0.org1.example.com"],
       "signedCert": {

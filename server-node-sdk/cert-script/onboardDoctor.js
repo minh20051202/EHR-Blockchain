@@ -37,10 +37,10 @@ async function main() {
     console.log(`Wallet path: ${walletPath}`);
 
     // Check to see if we've already enrolled the user.
-    const userIdentity = await wallet.get("Doctor-Bao05");
+    const userIdentity = await wallet.get("Doctor-Bao02");
     if (userIdentity) {
       console.log(
-        'An identity for the user "Doctor-Bao05" already exists in the wallet'
+        'An identity for the user "Doctor-Bao02" already exists in the wallet'
       );
       return;
     }
@@ -68,17 +68,17 @@ async function main() {
     const secret = await ca.register(
       {
         affiliation: "org1.department1",
-        enrollmentID: "Doctor-Bao05",
+        enrollmentID: "Doctor-Bao02",
         role: "client",
         attrs: [
           { name: "role", value: "doctor", ecert: true },
-          { name: "uuid", value: "Doctor-Bao05", ecert: true },
+          { name: "uuid", value: "Doctor-Bao02", ecert: true },
         ],
       },
       adminUser
     );
     const enrollment = await ca.enroll({
-      enrollmentID: "Doctor-Bao05",
+      enrollmentID: "Doctor-Bao02",
       enrollmentSecret: secret,
       attr_reqs: [
         { name: "role", optional: false },
@@ -93,9 +93,9 @@ async function main() {
       mspId: "Org1MSP",
       type: "X.509",
     };
-    await wallet.put("Doctor-Bao05", x509Identity);
+    await wallet.put("Doctor-Bao02", x509Identity);
     console.log(
-      'Successfully registered and enrolled hospitalAdmin user "Doctor-Bao05" and imported it into the wallet'
+      'Successfully registered and enrolled hospitalAdmin user "Doctor-Bao02" and imported it into the wallet'
     );
 
     // -----------------------Create Wallet with default balance on ledger------------------
@@ -114,7 +114,7 @@ async function main() {
     const contract = network.getContract("ehrChainCode");
 
     const args = {
-      doctorId: "Doctor-Bao05",
+      doctorId: "Doctor-Bao02",
       hospitalName: "Hospital01-ABC",
       name: "Dr. Bao",
       city: "Hanoi",
@@ -132,7 +132,7 @@ async function main() {
     // Disconnect from the gateway.
     gateway.disconnect();
   } catch (error) {
-    console.error(`Failed to register user "Doctor-Bao05": ${error}`);
+    console.error(`Failed to register user "Doctor-Bao02": ${error}`);
     process.exit(1);
   }
 }

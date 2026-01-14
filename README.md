@@ -111,7 +111,7 @@ Step 0: cd fabric-explorer/
 
 Step 1. Copy the orgination folder from your running network to explorer to get access of one of the node in network.
 
-      sudo cp -r ../fabric-samples/test-network/organizations/ .
+      sudo cp -a ../fabric-samples/test-network/organizations/ .
       cp -r ../fabric-samples/test-network/organizations/ .
 
 Step 2. Export env vraiables.

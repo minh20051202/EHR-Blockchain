@@ -124,11 +124,10 @@ class ehrChainCode extends Contract {
         return stringify(record);
     }
 
-    // this function
     async grantAccess(ctx, args) {
         const { patientId, doctorIdToGrant } = JSON.parse(args);
-        console.log('ARGS-RWA', args);
-        console.log('ARGS', patientId, doctorIdToGrant);
+        console.log('ARGS-grand access', args);
+        console.log('ARGS grand access', patientId, doctorIdToGrant);
 
         const { role, uuid: callerId } = this.getCallerAttributes(ctx);
 
@@ -140,21 +139,22 @@ class ehrChainCode extends Contract {
             throw new Error('Caller is not the owner of this patient record');
         }
 
-        const patientJSON = await ctx.stub.getState(patientId);
+        const key = `patient-${patientId}`;
+        const patientJSON = await ctx.stub.getState(key);
         if (!patientJSON || patientJSON.length === 0) {
             throw new Error(`Patient ${patientId} not found`);
         }
 
         const patient = JSON.parse(patientJSON.toString());
 
-        if (patient.authorizedDoctors.includes(doctorIdToGrant)) {
-            throw new Error(`Doctor ${doctorIdToGrant} already authorized`);
+        if (!patient.authorizedDoctors.includes(doctorIdToGrant)) {
+            patient.authorizedDoctors.push(doctorIdToGrant);
+            await ctx.stub.putState(key, Buffer.from(JSON.stringify(patient)));
         }
 
-        patient.authorizedDoctors.push(doctorIdToGrant);
-        await ctx.stub.putState(patientId, Buffer.from(stringify(patient)));
-
-        return `Access granted to doctor ${doctorIdToGrant}`;
+        return JSON.stringify({
+            message: `Doctor ${doctorIdToGrant} authorized`,
+        });
     }
 
     getCallerAttributes(ctx) {

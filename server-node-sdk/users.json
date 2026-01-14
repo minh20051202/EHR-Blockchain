@@ -1,0 +1,46 @@
+{
+  "Nguyen-03": {
+    "passwordHash": "$2b$10$EPZhBqY3ulFyH077C0hLteePsgvm3ETQfPRoAnNmRTsWwZYQHjC3m",
+    "createdAt": "2025-12-11T12:58:28.741Z"
+  },
+  "Nguyen-07": {
+    "passwordHash": "$2b$10$OgaUvNTa2.IPJJbeORRDW.q8KLsMji0j6D2d7KqD7c9EtfXbhKpWG",
+    "createdAt": "2025-12-20T03:03:05.546Z"
+  },
+  "Nguyen-08": {
+    "passwordHash": "$2b$10$H0rwtlS2Ph9YlMoHwx1AUuAJjovKMSZs2ak/akL4Lt/V74qfb50Zy",
+    "createdAt": "2025-12-20T03:04:14.969Z"
+  },
+  "Nguyen-04": {
+    "passwordHash": "$2b$10$xg5tgY5Y7qYKzcNKE6qXq.5Req5T/Acm6teV/ITkJ6ecmPmFgK3Ka",
+    "createdAt": "2025-12-20T03:38:23.260Z"
+  },
+  "Nguyen-05": {
+    "passwordHash": "$2b$10$QNP2v4G2VxPu6Al/SJ5v5OrkaHWoOh1XlIwVtBO.6dlvG3Hbmp7Le",
+    "createdAt": "2025-12-20T03:39:20.028Z"
+  },
+  "nguyen02": {
+    "passwordHash": "$2b$10$6F5CjobEpVhk2SEzzPPdy.xQYtsWqp5a5iIe9QNu1Ybu4fIiK.wGa",
+    "createdAt": "2025-12-20T06:53:01.402Z"
+  },
+  "nguyen452": {
+    "passwordHash": "$2b$10$YG/6dR0Zo65iHiRNETMUEOsPtIkXWlQV4/gndXvyzYU1B8BEHjebO",
+    "createdAt": "2025-12-20T06:56:39.601Z"
+  },
+  "Nguyen-09": {
+    "passwordHash": "$2b$10$BWT/dk5ONevnjrVOr8UIre2tnQK.KozpwJlbOheavp61toRl5Mmea",
+    "createdAt": "2025-12-20T07:40:33.944Z"
+  },
+  "Minh-01": {
+    "passwordHash": "$2b$10$ynsNgS19g0Sydqv0pyhJf.DYm5TjkA6XeQ5TzKwzSREmRem6PjoTm",
+    "createdAt": "2026-01-14T09:47:27.630Z"
+  },
+  "Minh-02": {
+    "passwordHash": "$2b$10$GsSIVobQRoOEVWMRmpHTgOyiYLZgo50URP5ax4x0Dl3gBVkQhsIxK",
+    "createdAt": "2026-01-14T09:48:00.198Z"
+  },
+  "Minh-03": {
+    "passwordHash": "$2b$10$EemOTwF2LNIwD4q/v0KmtOBsl3D2iqboUD3hRP2q6pnzSBZRoQ.HC",
+    "createdAt": "2026-01-14T14:04:27.723Z"
+  }
+}
